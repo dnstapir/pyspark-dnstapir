@@ -293,6 +293,8 @@ def relative_rate_of_change(
 
     RROC = (value-previous)/previous = value/previous-1
 
+    The RROC is undefined (NULL) when the previous value is zero or missing.
+
     Adding multiple RROC columns to a DataFrame can be done conveniently using the `add_rroc_columns` function.
 
     Parameters:
