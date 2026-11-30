@@ -1,8 +1,11 @@
+import random
+
 import pyspark.sql.functions as F
 import pytest
 from pyspark.sql import Row
 
 from pyspark_dnstapir.spark.functions import (
+    add_rroc_columns,
     add_total_query_count_column,
     filter_by_aggregate,
     map_values,
@@ -304,3 +307,60 @@ def test_modified_z_score(spark):
     assert result[10].m_z == pytest.approx(-0.6745)
 
     assert result[11].m_z is None
+
+
+def test_rroc(spark):
+    data = [
+        ("dnstapir.se.", 3, 40, 520),
+        ("dnstapir.se.", 3, 45, 475),
+        ("dnstapir.se.", 3, 50, 380),
+        ("dnstapir.se.", 3, 55, 640),
+        ("dnstapir.se.", 4, 0, 550),
+        ("dnstapir.se.", 4, 5, 384),
+        ("example.com.", 17, 0, 70),
+        ("example.com.", 17, 5, 75),
+        ("example.com.", 17, 10, 66),
+        ("example.com.", 17, 15, 84),
+        ("example.com.", 17, 20, 42),
+        ("example.com.", 17, 25, 90),
+    ]
+    random.Random(42).shuffle(data)
+
+    df = spark.createDataFrame(data, ["fqdn", "hour", "minute", "query_count"])
+    df1 = add_rroc_columns(
+        df,
+        partition_by=["fqdn"],
+        order_by=["hour", "minute"],
+        value_col="query_count",
+        offsets=[1, 4],
+        output_col_names=["rroc_5m", "rroc_20m"],
+    ).sort("fqdn", "hour", "minute")
+
+    result = df1.collect()
+    assert result[0].rroc_5m is None
+    assert result[1].rroc_5m == pytest.approx((475 - 520) / 520)
+    assert result[2].rroc_5m == pytest.approx((380 - 475) / 475)
+    assert result[3].rroc_5m == pytest.approx((640 - 380) / 380)
+    assert result[4].rroc_5m == pytest.approx((550 - 640) / 640)
+    assert result[5].rroc_5m == pytest.approx((384 - 550) / 550)
+
+    assert result[0].rroc_20m is None
+    assert result[1].rroc_20m is None
+    assert result[2].rroc_20m is None
+    assert result[3].rroc_20m is None
+    assert result[4].rroc_20m == pytest.approx((550 - 520) / 520)
+    assert result[5].rroc_20m == pytest.approx((384 - 475) / 475)
+
+    assert result[6].rroc_5m is None
+    assert result[7].rroc_5m == pytest.approx((75 - 70) / 70)
+    assert result[8].rroc_5m == pytest.approx((66 - 75) / 75)
+    assert result[9].rroc_5m == pytest.approx((84 - 66) / 66)
+    assert result[10].rroc_5m == pytest.approx((42 - 84) / 84)
+    assert result[11].rroc_5m == pytest.approx((90 - 42) / 42)
+
+    assert result[6].rroc_20m is None
+    assert result[7].rroc_20m is None
+    assert result[8].rroc_20m is None
+    assert result[9].rroc_20m is None
+    assert result[10].rroc_20m == pytest.approx((42 - 70) / 70)
+    assert result[11].rroc_20m == pytest.approx((90 - 75) / 75)

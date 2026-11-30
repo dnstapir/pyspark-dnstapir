@@ -280,3 +280,79 @@ def modified_z_score(partition_by: list[str | Column] | Column | str, value_col:
     median = F.median(value_col).over(w)
     mad = F.median(F.abs(value_col - median)).over(w)
     return 0.6745 * (value_col - median) / mad
+
+
+def relative_rate_of_change(
+    partition_by: list[str | Column] | Column | str,
+    order_by: list[str | Column] | Column | str,
+    value_col: str | Column,
+    offset: int,
+) -> Column:
+    """
+    Compute the relative rate of change for a value column within partitions.
+
+    RROC = (value-previous)/previous = value/previous-1
+
+    Adding multiple RROC columns to a DataFrame can be done conveniently using the `add_rroc_columns` function.
+
+    Parameters:
+        partition_by: The columns to partition by.
+        order_by: The columns to order by within each partition.
+        value_col: The column for which to compute the relative rate of change.
+        offset: The number of rows to look back for the previous value.
+
+    Returns:
+        A Column containing the relative rate of change.
+    """
+    if not isinstance(value_col, Column):
+        value_col = F.col(value_col)
+
+    window = Window.partitionBy(partition_by).orderBy(order_by)
+
+    prev = F.lag(value_col, offset).over(window)
+    return value_col / prev - 1
+
+
+def add_rroc_columns(
+    df: DataFrame,
+    partition_by: list[str | Column] | Column | str,
+    order_by: list[str | Column] | Column | str,
+    value_col: str | Column,
+    offsets: list[int],
+    output_col_names: list[str],
+) -> DataFrame:
+    """
+    Add multiple relative rate of change (RROC) columns to a DataFrame.
+    For a single RROC Column, use the `relative_rate_of_change` function directly.
+
+    Example on the 5-minute TAPIR histograms:
+
+    ```
+    add_rroc_columns(
+        df,
+        partition_by=["creator", "fqdn"],
+        order_by=["date", "hour", "minute"],
+        value_col="query_count",
+        offsets=[1, 4],
+        output_col_names=["rroc_5m", "rroc_20m"]
+    )
+    ```
+
+    Parameters:
+        df: The input DataFrame.
+        partition_by: The columns to partition by.
+        order_by: The columns to order by within each partition.
+        value_col: The column for which to compute the relative rate of change.
+        offsets: A list of offsets for which to compute the RROC.
+        output_col_names: The names of the output RROC columns (in the same order as `offsets`).
+
+    Returns:
+        A DataFrame with the added RROC columns.
+    """
+    if len(offsets) != len(output_col_names):
+        raise ValueError("The length of offsets and output_col_names must be the same.")
+
+    for offset, col_name in zip(offsets, output_col_names, strict=True):
+        # Add the RROC columns in a loop, Spark should be able to optimize the computation using the same window.
+        df = df.withColumn(col_name, relative_rate_of_change(partition_by, order_by, value_col, offset))
+    return df
