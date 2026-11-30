@@ -23,15 +23,22 @@ class TagManager:
         TagManagerResponseError: Raised when the response of the Tag Manager API is invalid or unexpected.
     """
 
-    def __init__(self, base_url: str, api_key: str | None):
+    def __init__(
+        self, base_url: str, api_key: str | None, read_timeout: float = 30.0, other_operations_timeout: float = 10.0
+    ):
         """
         Initialize the TagManager client.
 
         Args:
             base_url (str): The base URL of the Tag Manager API.
             api_key (str | None): The API key for authentication, or None if the API requires no authentication.
+            read_timeout (float): The read timeout for the HTTP client in seconds.
+            other_operations_timeout (float): The timeout for all other request operations in seconds.
         """
-        self.client = httpx2.Client(base_url=base_url, headers=None if api_key is None else {"X-API-Key": api_key})
+        timeout = httpx2.Timeout(other_operations_timeout, read=read_timeout)
+        self.client = httpx2.Client(
+            base_url=base_url, headers=None if api_key is None else {"X-API-Key": api_key}, timeout=timeout
+        )
 
     def _get(self, path: str) -> dict[str, Any]:
         try:
