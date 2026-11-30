@@ -304,6 +304,9 @@ def relative_rate_of_change(
     Returns:
         A Column containing the relative rate of change.
     """
+    if offset <= 0:
+        raise ValueError("Offset must be a positive integer.")
+
     if not isinstance(value_col, Column):
         value_col = F.col(value_col)
 
