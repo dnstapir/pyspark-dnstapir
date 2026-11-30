@@ -318,7 +318,7 @@ def test_rroc(spark):
         ("dnstapir.se.", 4, 0, 550),
         ("dnstapir.se.", 4, 5, 384),
         ("example.com.", 17, 0, 70),
-        ("example.com.", 17, 5, 75),
+        ("example.com.", 17, 5, 0),
         ("example.com.", 17, 10, 66),
         ("example.com.", 17, 15, 84),
         ("example.com.", 17, 20, 42),
@@ -352,8 +352,8 @@ def test_rroc(spark):
     assert result[5].rroc_20m == pytest.approx((384 - 475) / 475)
 
     assert result[6].rroc_5m is None
-    assert result[7].rroc_5m == pytest.approx((75 - 70) / 70)
-    assert result[8].rroc_5m == pytest.approx((66 - 75) / 75)
+    assert result[7].rroc_5m == pytest.approx((0 - 70) / 70)
+    assert result[8].rroc_5m is None
     assert result[9].rroc_5m == pytest.approx((84 - 66) / 66)
     assert result[10].rroc_5m == pytest.approx((42 - 84) / 84)
     assert result[11].rroc_5m == pytest.approx((90 - 42) / 42)
@@ -363,4 +363,4 @@ def test_rroc(spark):
     assert result[8].rroc_20m is None
     assert result[9].rroc_20m is None
     assert result[10].rroc_20m == pytest.approx((42 - 70) / 70)
-    assert result[11].rroc_20m == pytest.approx((90 - 75) / 75)
+    assert result[11].rroc_20m is None
