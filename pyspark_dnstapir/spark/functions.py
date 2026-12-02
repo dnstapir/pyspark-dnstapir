@@ -293,7 +293,9 @@ def relative_rate_of_change(
 
     RROC = (value-previous)/previous = value/previous-1
 
-    The RROC is undefined (NULL) when the previous value is zero or missing.
+    Note that the previous value is based on the `offset` of rows and the assumption is made that
+    each row represents a consecutive time bin. In other words, if time bins with zero queries are not
+    explicitly present as rows in the data, the row offset may not correspond to the expected previous time bin.
 
     Adding multiple RROC columns to a DataFrame can be done conveniently using the `add_rroc_columns` function.
 
